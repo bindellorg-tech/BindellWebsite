@@ -227,7 +227,25 @@ export default function Home() {
             <span>Learn more about us</span> <ArrowIcon className="btn__icon" />
           </a>
         </div>
-        <InlineSvg name="about-visual.svg" className="about__visual" seal />
+        <div className="about__art">
+          <InlineSvg name="about-visual.svg" className="about__visual" seal />
+          <button
+            type="button"
+            className="hero__pause about__pause"
+            data-hero-pause
+            hidden
+            aria-pressed="false"
+            aria-label="Pause background animation"
+          >
+            <svg className="hero__pause-icon hero__pause-icon--pause" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="4" y="3" width="2.6" height="10" rx="1" />
+              <rect x="9.4" y="3" width="2.6" height="10" rx="1" />
+            </svg>
+            <svg className="hero__pause-icon hero__pause-icon--play" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" />
+            </svg>
+          </button>
+        </div>
       </section>
 
       {/* ---------- Footer ---------- */}

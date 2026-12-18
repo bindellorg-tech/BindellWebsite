@@ -110,44 +110,68 @@ export default function Motion() {
       };
 
       /* ---------------- Hero, ongoing: pieces keep turning (heroLoop.ts) ---------------- */
-      let loop: ReturnType<typeof startHeroLoop> | null = null;
-      let userPaused = false;
-      let offscreen = false;
-      const pauseBtn = document.querySelector<HTMLButtonElement>("[data-hero-pause]");
-      const sync = () => {
-        if (!loop) return;
-        if (userPaused || offscreen || document.hidden) loop.pause();
-        else loop.resume();
+      // Same kinetic loop drives the hero and the About mark. One shared pause
+      // state (any pause button stops all of them); each loop also rests while
+      // its own section is off screen or the tab is hidden.
+      type Loop = {
+        run: ReturnType<typeof startHeroLoop> | null;
+        offscreen: boolean;
+        button: HTMLButtonElement | null;
       };
-      const startLoop = () => {
-        if (cancelled || loop) return;
-        loop = startHeroLoop([left, right]);
-        if (pauseBtn) pauseBtn.hidden = false;
-        sync();
+      const loops: Loop[] = [];
+      let userPaused = false;
+      const sync = () => {
+        for (const l of loops) {
+          if (!l.run) continue;
+          if (userPaused || l.offscreen || document.hidden) l.run.pause();
+          else l.run.resume();
+        }
+      };
+      const makeLoop = (trigger: Element, start: string, end: string, button: HTMLButtonElement | null) => {
+        const l: Loop = { run: null, offscreen: true, button };
+        loops.push(l);
+        ScrollTrigger.create({
+          trigger,
+          start,
+          end,
+          onToggle: (self) => {
+            l.offscreen = !self.isActive;
+            sync();
+          },
+        });
+        return (clusters: SVGGraphicsElement[][]) => {
+          if (cancelled || l.run) return;
+          l.offscreen = !ScrollTrigger.isInViewport(trigger);
+          l.run = startHeroLoop(clusters);
+          if (l.button) l.button.hidden = false;
+          sync();
+        };
       };
       const onTogglePause = () => {
         userPaused = !userPaused;
-        pauseBtn?.setAttribute("aria-pressed", String(userPaused));
-        pauseBtn?.setAttribute("aria-label", userPaused ? "Play background animation" : "Pause background animation");
+        for (const l of loops) {
+          l.button?.setAttribute("aria-pressed", String(userPaused));
+          l.button?.setAttribute("aria-label", userPaused ? "Play background animation" : "Pause background animation");
+        }
         sync();
       };
-      pauseBtn?.addEventListener("click", onTogglePause);
+      const pauseBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-hero-pause]"));
+      pauseBtns.forEach((b) => b.addEventListener("click", onTogglePause));
       document.addEventListener("visibilitychange", sync);
-      // Only animate while the hero is actually on screen.
-      ScrollTrigger.create({
-        trigger: ".top",
-        start: "top top",
-        end: "bottom top",
-        onToggle: (self) => {
-          offscreen = !self.isActive;
-          sync();
-        },
-      });
+
+      const heroTop = document.querySelector(".top");
+      const startHeroRun = heroTop
+        ? makeLoop(heroTop, "top top", "bottom top", heroTop.querySelector<HTMLButtonElement>("[data-hero-pause]"))
+        : () => {};
+      const startLoop = () => startHeroRun([left, right]);
+
       cleanups.push(() => {
-        loop?.kill();
-        loop = null;
-        if (pauseBtn) pauseBtn.hidden = true;
-        pauseBtn?.removeEventListener("click", onTogglePause);
+        for (const l of loops) {
+          l.run?.kill();
+          l.run = null;
+          if (l.button) l.button.hidden = true;
+        }
+        pauseBtns.forEach((b) => b.removeEventListener("click", onTogglePause));
         document.removeEventListener("visibilitychange", sync);
       });
 
@@ -282,6 +306,10 @@ export default function Motion() {
         });
         order.forEach((s, i) => tl.to(s, { scale: 1, duration: 1.1 }, i * 0.07));
         tl.to(star, { scale: 1, rotate: 0, duration: 1.1, ease: "back.out(1.6)" }, ">-0.5");
+        // Once built, the tiles keep turning in their cells like the hero (star stays put).
+        const art = about.closest(".about__art") ?? about;
+        const startAboutRun = makeLoop(art, "top bottom", "bottom top", art.querySelector<HTMLButtonElement>("[data-hero-pause]"));
+        tl.eventCallback("onComplete", () => gsap.delayedCall(0.6, () => startAboutRun([tiles])));
       }
 
       /* ---------------- Footer: the wordmark settles ---------------- */

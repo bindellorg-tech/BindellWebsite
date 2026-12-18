@@ -1045,10 +1045,20 @@ ul {
   margin-top: 24px;
 }
 
-.about__visual {
-  display: block;
+.about__art {
+  position: relative;
   width: 35.2%;
   flex: none;
+}
+
+.about__visual {
+  display: block;
+  width: 100%;
+}
+
+.about__pause {
+  right: 0;
+  bottom: -52px;
 }
 
 /* =========================================================
@@ -1272,7 +1282,7 @@ ul {
     align-items: flex-start;
   }
 
-  .about__visual {
+  .about__art {
     width: min(100%, 575px);
     align-self: center;
   }
