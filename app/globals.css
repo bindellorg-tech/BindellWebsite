@@ -27,6 +27,44 @@
   --fs-btn: clamp(16px, 1.25vw, 24px);
   --fs-h2: clamp(32px, 3.34vw, 64px);
   --fs-h3: clamp(28px, 2.5vw, 48px);
+
+  /* motion */
+  --ease-out: cubic-bezier(0.19, 1, 0.22, 1); /* expo out: entering things */
+  --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1); /* cubic in-out: things moving on screen */
+  --header-h: clamp(76px, 5.73vw, 110px);
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: var(--header-h);
+}
+
+/* Before the intro plays (class set pre-paint in layout.tsx), keep hero pieces hidden. */
+.m .hero__title,
+.m .hero__lead,
+.m .hero .btn,
+.m .hero__shape,
+.m .header__logo,
+.m [data-hero-in] {
+  visibility: hidden;
+}
+
+/* Masked lines: headings rise out of these (Motion.tsx) */
+.ln {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.1em;
+  margin-bottom: -0.1em;
+}
+
+.ln__in {
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 *,
@@ -107,8 +145,13 @@ ul {
   margin-block: 0;
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons ----------
+   Hover: a darker circle swells out of the arrow corner, echoing the
+   brand's quarter-circle geometry. Press: a small 0.97 squeeze. */
 .btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 0.9em;
@@ -120,11 +163,25 @@ ul {
   padding: 0.67em 1.67em;
   border-radius: 999px;
   white-space: nowrap;
-  transition: background 0.2s ease, transform 0.2s ease;
+  transition: transform 160ms var(--ease-out);
 }
 
-.btn:hover {
+.btn::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 1.2em;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: var(--purple-dark);
+  transform: translate(50%, -50%) scale(0);
+  transition: transform 600ms var(--ease-out);
+}
+
+.btn:active {
+  transform: scale(0.97);
 }
 
 .btn--lg {
@@ -135,11 +192,17 @@ ul {
   width: 1em;
   height: 1em;
   flex: none;
-  transition: transform 0.2s ease;
+  transition: transform 300ms var(--ease-out);
 }
 
-.btn:hover .btn__icon {
-  transform: translate(3px, -3px);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover::before {
+    transform: translate(50%, -50%) scale(1);
+  }
+
+  .btn:hover .btn__icon {
+    transform: translate(3px, -3px);
+  }
 }
 
 /* =========================================================
@@ -147,6 +210,7 @@ ul {
    ========================================================= */
 .top {
   position: relative;
+  padding-top: var(--header-h);
 }
 
 .hero__shape {
@@ -154,6 +218,17 @@ ul {
   z-index: 0;
   pointer-events: none;
   height: auto;
+  will-change: transform;
+}
+
+.hero__shape svg,
+.about__visual svg,
+.footer__logo svg,
+.header__logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
 .hero__shape--left {
@@ -169,17 +244,32 @@ ul {
 }
 
 .header {
-  position: relative;
-  z-index: 10;
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  right: 0;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   padding: clamp(16px, 1.25vw, 24px) clamp(20px, 4.17vw, 80px);
+  transition: transform 450ms var(--ease-out), background-color 250ms ease, box-shadow 250ms ease;
 }
 
-.header__logo img {
+.header.is-scrolled {
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 0 rgba(91, 43, 86, 0.07);
+}
+
+.header.is-hidden {
+  transform: translateY(-100%);
+}
+
+.header__logo {
+  display: block;
   width: clamp(110px, 9.43vw, 181px);
-  height: auto;
 }
 
 .header__nav {
@@ -191,11 +281,19 @@ ul {
 .header__nav a {
   min-width: clamp(80px, 7.5vw, 144px);
   text-align: center;
-  transition: opacity 0.2s;
 }
 
-.header__nav a:hover {
-  opacity: 0.7;
+/* Nav underline grows from the left, like a line being drawn */
+.header__nav a span {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0% 2px no-repeat;
+  padding-bottom: 4px;
+  transition: background-size 400ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .header__nav a:hover span {
+    background-size: 100% 2px;
+  }
 }
 
 .header__nav-cta {
@@ -304,7 +402,7 @@ ul {
   font-weight: 800;
 }
 
-.pilot__title span {
+.pilot__meet {
   display: block;
   font-size: 0.5em;
   line-height: 1.15;
@@ -324,10 +422,19 @@ ul {
   gap: 32px;
 }
 
+/* Features are controls: each one drives the dashboard next to it */
 .feature {
   display: flex;
   align-items: center;
   gap: 24px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .feature__icon {
@@ -338,11 +445,31 @@ ul {
   aspect-ratio: 1;
   border-radius: 16px;
   background: var(--gray);
+  transition: background-color 250ms ease, border-radius 400ms var(--ease-in-out);
 }
 
 .feature__icon svg {
   width: 40%;
   height: 40%;
+  transition: transform 400ms var(--ease-out);
+}
+
+/* Active: the square softens into the brand's quarter-circle corner */
+.feature.is-active .feature__icon {
+  background: var(--lilac);
+  border-radius: 16px 16px 16px 50%;
+}
+
+.feature.is-active .feature__icon svg {
+  transform: scale(1.12);
+}
+
+.feature > span:last-child {
+  transition: transform 400ms var(--ease-in-out);
+}
+
+.feature.is-active > span:last-child {
+  transform: translateX(6px);
 }
 
 .feature__title {
@@ -428,8 +555,25 @@ ul {
   height: auto;
 }
 
-.app__tabs {
+.app__tabs-wrap {
+  position: relative;
   margin-top: calc(26 * var(--u));
+}
+
+/* One pill that glides between tabs instead of tabs blinking on and off */
+.app__pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(34 * var(--u));
+  border-radius: calc(17 * var(--u));
+  background: var(--lilac);
+  transition: transform 500ms var(--ease-in-out);
+}
+
+.app__tabs {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: calc(8 * var(--u));
@@ -441,13 +585,8 @@ ul {
   gap: calc(8 * var(--u));
   height: calc(34 * var(--u));
   padding-inline: calc(16 * var(--u));
-  border-radius: calc(17 * var(--u));
   font-size: calc(12 * var(--u));
   font-weight: 600;
-}
-
-.app__tabs li.is-active {
-  background: var(--lilac);
 }
 
 .app__dot {
@@ -455,6 +594,12 @@ ul {
   aspect-ratio: 1;
   border-radius: 50%;
   border: calc(2 * var(--u)) solid var(--purple);
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+
+.app__tabs li.is-active .app__dot {
+  background: var(--purple);
+  box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--lilac);
 }
 
 .app__main {
@@ -489,6 +634,17 @@ ul {
   padding: calc(12 * var(--u));
   border-radius: calc(16 * var(--u));
   background: var(--gray);
+  box-shadow: inset 0 0 0 0 var(--lilac);
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}
+
+.app__metric.is-focus {
+  background: var(--white);
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--lilac);
+}
+
+.app__metric-value {
+  font-variant-numeric: tabular-nums;
 }
 
 .app__metric-label {
@@ -532,10 +688,17 @@ ul {
   );
 }
 
+/* Bars re-flow to each feature's data; ten tiny boxes in a fixed-size
+   container, so animating height here stays cheap. */
 .app__graph span {
   width: calc(32 * var(--u));
   background: var(--lilac);
   border-radius: calc(8 * var(--u)) calc(8 * var(--u)) 0 0;
+  transition: height 600ms var(--ease-in-out), background-color 300ms ease;
+}
+
+.app__graph span:last-child {
+  background: #c9a6f5;
 }
 
 /* =========================================================
@@ -563,16 +726,38 @@ ul {
   position: relative;
   display: block;
   container-type: inline-size;
-  transition: transform 0.25s ease;
 }
 
-.solution:hover {
-  transform: translateY(-6px);
+/* Same silhouette as the Figma image (268px / 60px corners on a 353x284 card),
+   so the photo can zoom inside its own shape on hover. */
+.solution__media {
+  display: block;
+  overflow: hidden;
+  border-radius: 75.9% 0 17% 0 / 94.4% 0 21.1% 0;
 }
 
 .solution img {
   width: 100%;
   height: auto;
+  transition: transform 900ms var(--ease-out);
+}
+
+.solution__label {
+  transition: border-top-left-radius 500ms var(--ease-in-out);
+}
+
+.solution__icon {
+  transition: transform 400ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .solution:hover img {
+    transform: scale(1.07);
+  }
+
+  .solution:hover .solution__icon {
+    transform: translate(3px, -3px) scale(1.1);
+  }
 }
 
 .solution__label {
@@ -615,7 +800,8 @@ ul {
   display: flex;
   align-items: center;
   min-height: 286px;
-  padding: 48px 12% 48px 5.8%;
+  /* right padding keeps the principles clear of the pink/yellow circles */
+  padding: 48px 230px 48px 5.8%;
   border-radius: clamp(32px, 3.33vw, 64px);
   background: var(--purple);
   color: var(--white);
@@ -626,8 +812,14 @@ ul {
   top: 0;
   right: 0;
   height: 100%;
-  width: auto;
   pointer-events: none;
+}
+
+.philosophy__shape svg {
+  display: block;
+  height: 100%;
+  width: auto;
+  overflow: visible;
 }
 
 .philosophy__text {
@@ -640,8 +832,7 @@ ul {
   font-weight: 800;
 }
 
-.philosophy__text h2 span {
-  display: block;
+.philosophy__accent {
   color: var(--yellow);
 }
 
@@ -649,14 +840,17 @@ ul {
   flex: none;
   width: 4px;
   height: 114px;
-  margin-inline: clamp(32px, 6.6vw, 120px);
+  margin-inline: clamp(24px, calc(9.6vw - 64px), 120px);
   background: var(--purple-line);
 }
 
 .philosophy__list {
   position: relative;
   display: flex;
-  gap: clamp(32px, 6.25vw, 120px);
+  flex: 1;
+  max-width: 645px;
+  justify-content: space-between;
+  gap: 24px;
 }
 
 .philosophy__list li {
@@ -668,8 +862,9 @@ ul {
 .philosophy__icon {
   width: 66px;
   height: 66px;
-  border-radius: 50%;
-  border: 3px solid var(--white);
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 3;
 }
 
 .philosophy__list strong {
@@ -737,12 +932,28 @@ ul {
   margin-top: 24px;
 }
 
+.spotlight__photo {
+  will-change: transform;
+}
+
 .spotlight__link {
   display: inline-block;
   margin-top: 24px;
   font-weight: 700;
   text-decoration: underline;
-  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.spotlight__link span {
+  display: inline-block;
+  transition: transform 400ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spotlight__link:hover span {
+    transform: translateX(6px);
+  }
 }
 
 .spotlight__divider {
@@ -790,8 +1001,9 @@ ul {
 }
 
 .about__visual {
+  display: block;
   width: 35.2%;
-  height: auto;
+  flex: none;
 }
 
 /* =========================================================
@@ -815,8 +1027,9 @@ ul {
 }
 
 .footer__logo {
+  display: block;
+  flex: none;
   width: clamp(140px, 10.7vw, 205px);
-  height: auto;
   align-self: flex-start;
 }
 
@@ -836,8 +1049,18 @@ ul {
   gap: 16px;
 }
 
-.footer__col a:hover {
-  text-decoration: underline;
+.footer__col a,
+.footer__legal a {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0% 2px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size 400ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer__col a:hover,
+  .footer__legal a:hover {
+    background-size: 100% 2px;
+  }
 }
 
 .footer__bottom {
@@ -856,17 +1079,26 @@ ul {
 /* =========================================================
    Responsive
    ========================================================= */
-@media (max-width: 1280px) {
+@media (max-width: 1400px) {
   .philosophy__box {
     flex-wrap: wrap;
     row-gap: 40px;
-    padding-right: 20%;
+    padding-right: 22%;
   }
 
   .philosophy__divider {
     display: none;
   }
 
+  .philosophy__list {
+    flex: none;
+    width: 100%;
+    justify-content: flex-start;
+    gap: clamp(32px, 6vw, 96px);
+  }
+}
+
+@media (max-width: 1280px) {
   .spotlight {
     grid-template-columns: 41.1% 1fr;
   }
@@ -1047,13 +1279,17 @@ ul {
   .philosophy__box {
     flex-direction: column;
     align-items: flex-start;
-    padding: 40px 28px 140px;
+    padding: 40px 28px 176px;
   }
 
   .philosophy__shape {
     top: auto;
     bottom: 0;
-    height: 160px;
+    height: 150px;
+  }
+
+  .br-desktop {
+    display: none;
   }
 
   .philosophy__list {
@@ -1090,5 +1326,44 @@ ul {
 
   .footer__bottom {
     flex-direction: column;
+  }
+}
+
+/* =========================================================
+   Reduced motion (tiered, per accessible-animation skill)
+   Movement goes; colour and opacity feedback stays.
+   JS-driven motion is gated separately in Motion.tsx.
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .btn,
+  .btn::before,
+  .btn__icon,
+  .header,
+  .feature__icon,
+  .feature__icon svg,
+  .feature > span:last-child,
+  .app__pill,
+  .app__graph span,
+  .solution img,
+  .solution__icon,
+  .spotlight__link span {
+    transition-property: background-color, color, box-shadow, opacity;
+    transition-duration: 150ms;
+  }
+
+  .header.is-hidden {
+    transform: none;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+
+  .feature.is-active > span:last-child {
+    transform: none;
   }
 }
