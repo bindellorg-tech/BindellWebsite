@@ -237,6 +237,51 @@ ul {
   width: min(23.85vw, 458px);
 }
 
+/* Pause control for the ongoing hero motion (WCAG 2.2.2) */
+.hero__pause {
+  position: absolute;
+  z-index: 2;
+  right: clamp(16px, 2.5vw, 48px);
+  bottom: clamp(16px, 1.6vw, 28px);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid rgba(91, 43, 86, 0.18);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--purple);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 200ms ease, border-color 200ms ease;
+}
+
+.hero__pause[hidden] {
+  display: none;
+}
+
+.hero__pause:hover,
+.hero__pause:focus-visible {
+  opacity: 1;
+  border-color: var(--purple);
+}
+
+.hero__pause-icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.hero__pause-icon--play,
+.hero__pause[aria-pressed="true"] .hero__pause-icon--pause {
+  display: none;
+}
+
+.hero__pause[aria-pressed="true"] .hero__pause-icon--play {
+  display: block;
+}
+
 .hero__shape--right {
   right: 0;
   top: min(4.64vw, 89px);

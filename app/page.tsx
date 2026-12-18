@@ -53,6 +53,22 @@ export default function Home() {
       <div className="top" id="top">
         <InlineSvg name="hero-left.svg" className="hero__shape hero__shape--left" seal />
         <InlineSvg name="hero-right.svg" className="hero__shape hero__shape--right" seal />
+        <button
+          type="button"
+          className="hero__pause"
+          data-hero-pause
+          hidden
+          aria-pressed="false"
+          aria-label="Pause background animation"
+        >
+          <svg className="hero__pause-icon hero__pause-icon--pause" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="4" y="3" width="2.6" height="10" rx="1" />
+            <rect x="9.4" y="3" width="2.6" height="10" rx="1" />
+          </svg>
+          <svg className="hero__pause-icon hero__pause-icon--play" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" />
+          </svg>
+        </button>
 
         <Header logo={<InlineSvg name="logo.svg" label="bindell" />} />
 

@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
+import { hingePoint } from "./shapeMath";
+import { startHeroLoop } from "./heroLoop";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
@@ -20,50 +22,10 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 const out = "expo.out";
 const soft = "power3.out";
 
-type Hinge = { svgOrigin: string } | { transformOrigin: string };
-
-/** Fraction of the way from (x0,y0) to (x1,y1) before we hit the shape's fill. */
-function emptyRun(shape: SVGGeometryElement, svg: SVGSVGElement, x0: number, y0: number, x1: number, y1: number) {
-  const p = svg.createSVGPoint();
-  for (let i = 0; i <= 24; i++) {
-    const t = i / 24;
-    p.x = x0 + (x1 - x0) * t;
-    p.y = y0 + (y1 - y0) * t;
-    if (shape.isPointInFill(p)) return t;
-  }
-  return 1;
-}
-
-/**
- * Finds the corner a shape should unfold from.
- * Quarter circle: the corner opposite its single empty corner (the curve).
- * Quarter ring: the empty corner holding the most empty space (the ring's centre).
- * Anything else: its own centre.
- */
-function hingeFor(shape: SVGGraphicsElement): Hinge {
-  const svg = shape.ownerSVGElement;
-  if (!svg || !(shape instanceof SVGGeometryElement) || shape instanceof SVGRectElement) {
-    return { transformOrigin: "50% 50%" };
-  }
-  const b = shape.getBBox();
-  const cx = b.x + b.width / 2;
-  const cy = b.y + b.height / 2;
-  const corners: [number, number][] = [
-    [b.x, b.y],
-    [b.x + b.width, b.y],
-    [b.x + b.width, b.y + b.height],
-    [b.x, b.y + b.height],
-  ];
-  const runs = corners.map(([x, y]) => emptyRun(shape, svg, x + (cx - x) * 0.03, y + (cy - y) * 0.03, cx, cy));
-  const empty = runs.flatMap((r, i) => (r > 0 ? [i] : []));
-
-  let pick = -1;
-  if (empty.length === 1) pick = (empty[0] + 2) % 4;
-  else if (empty.length === 2 && (empty[0] + 2) % 4 === empty[1]) {
-    pick = runs[empty[0]] >= runs[empty[1]] ? empty[0] : empty[1];
-  }
-  if (pick < 0) return { transformOrigin: "50% 50%" };
-  return { svgOrigin: `${corners[pick][0]} ${corners[pick][1]}` };
+/** GSAP origin for unfolding a shape from its hinge corner (or its centre). */
+function hingeFor(shape: SVGGraphicsElement) {
+  const h = hingePoint(shape);
+  return h.corner ? { svgOrigin: `${h.x} ${h.y}` } : { transformOrigin: "50% 50%" };
 }
 
 /** Put shapes in their folded state; returns them for a timeline to unfold. */
@@ -84,7 +46,7 @@ export default function Motion() {
     const mm = gsap.matchMedia();
     let cancelled = false;
 
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
+    mm.add("(prefers-reduced-motion: no-preference)", (ctx) => {
       const cleanups: (() => void)[] = [];
 
       /* ---------------- Hero: the world assembles ---------------- */
@@ -114,7 +76,10 @@ export default function Motion() {
 
         const tl = gsap.timeline({
           defaults: { ease: out },
-          onComplete: () => split.revert(),
+          onComplete: () => {
+            split.revert();
+            gsap.delayedCall(0.8, startLoop);
+          },
         });
         tl.to(logoLetters, { y: 0, autoAlpha: 1, duration: 0.9, stagger: 0.045 }, 0)
           .to(headerItems, { y: 0, autoAlpha: 1, duration: 0.8, ease: soft, stagger: 0.06 }, 0.15);
@@ -126,7 +91,10 @@ export default function Motion() {
 
         // ?motion-t=1.2 freezes the intro at that second (for visual QA screenshots)
         const freeze = new URLSearchParams(location.search).get("motion-t");
-        if (freeze !== null) tl.pause(parseFloat(freeze));
+        if (freeze !== null) {
+          tl.eventCallback("onComplete", null);
+          tl.pause(parseFloat(freeze));
+        }
 
         // Depth: the two shape clusters drift apart at different speeds as you leave the hero.
         gsap.to(".hero__shape--left", {
@@ -141,7 +109,49 @@ export default function Motion() {
         });
       };
 
-      document.fonts.ready.then(startHero);
+      /* ---------------- Hero, ongoing: pieces keep turning (heroLoop.ts) ---------------- */
+      let loop: ReturnType<typeof startHeroLoop> | null = null;
+      let userPaused = false;
+      let offscreen = false;
+      const pauseBtn = document.querySelector<HTMLButtonElement>("[data-hero-pause]");
+      const sync = () => {
+        if (!loop) return;
+        if (userPaused || offscreen || document.hidden) loop.pause();
+        else loop.resume();
+      };
+      const startLoop = () => {
+        if (cancelled || loop) return;
+        loop = startHeroLoop([left, right]);
+        if (pauseBtn) pauseBtn.hidden = false;
+        sync();
+      };
+      const onTogglePause = () => {
+        userPaused = !userPaused;
+        pauseBtn?.setAttribute("aria-pressed", String(userPaused));
+        pauseBtn?.setAttribute("aria-label", userPaused ? "Play background animation" : "Pause background animation");
+        sync();
+      };
+      pauseBtn?.addEventListener("click", onTogglePause);
+      document.addEventListener("visibilitychange", sync);
+      // Only animate while the hero is actually on screen.
+      ScrollTrigger.create({
+        trigger: ".top",
+        start: "top top",
+        end: "bottom top",
+        onToggle: (self) => {
+          offscreen = !self.isActive;
+          sync();
+        },
+      });
+      cleanups.push(() => {
+        loop?.kill();
+        loop = null;
+        if (pauseBtn) pauseBtn.hidden = true;
+        pauseBtn?.removeEventListener("click", onTogglePause);
+        document.removeEventListener("visibilitychange", sync);
+      });
+
+      document.fonts.ready.then(() => ctx.add(startHero));
 
       /* ---------------- Shared: headings rise out of a mask ---------------- */
       gsap.utils.toArray<HTMLElement>("[data-lines]").forEach((el) => {
